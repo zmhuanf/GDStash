@@ -1,0 +1,6 @@
+build/
+*.class
+GDStash.jar
+GDStash.jar.new
+derby.log
+src/summary.txt
