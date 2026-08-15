@@ -54,7 +54,14 @@ public class SearchableComboBox<E> extends WideComboBox<E> {
         textField.addFocusListener(new FocusAdapter() {
             @Override
             public void focusLost(FocusEvent e) {
-                if (!isPopupVisible()) {
+                // 点击外部时 popup 已在 mousePressed 阶段关闭，此处可安全处理
+                if (isPopupVisible()) {
+                    return;
+                }
+                if (textField.getText().trim().isEmpty()) {
+                    // 用户删光文字表示想清空选择
+                    setSelectedItem(null);
+                } else {
                     restoreEditorText();
                 }
             }
