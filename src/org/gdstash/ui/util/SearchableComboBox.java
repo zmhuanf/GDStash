@@ -54,16 +54,7 @@ public class SearchableComboBox<E> extends WideComboBox<E> {
         textField.addFocusListener(new FocusAdapter() {
             @Override
             public void focusLost(FocusEvent e) {
-                // 点击外部时 popup 已在 mousePressed 阶段关闭，此处可安全处理
-                if (isPopupVisible()) {
-                    return;
-                }
-                if (textField.getText().trim().isEmpty()) {
-                    // 用户删光文字表示想清空选择
-                    setSelectedItem(null);
-                } else {
-                    restoreEditorText();
-                }
+                settleAfterPopupClose();
             }
         });
         addPopupMenuListener(new PopupMenuListener() {
@@ -74,7 +65,8 @@ public class SearchableComboBox<E> extends WideComboBox<E> {
 
             @Override
             public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
-                // 点击/外部关闭时不强还原，避免打断用户的输入与删除
+                // 点击外部关闭时兜底处理，延迟等选中链稳定
+                SwingUtilities.invokeLater(() -> settleAfterPopupClose());
             }
 
             @Override
@@ -147,10 +139,8 @@ public class SearchableComboBox<E> extends WideComboBox<E> {
         ComboBoxModel<E> model = getModel();
         for (int i = 0; i < model.getSize(); ++i) {
             E item = model.getElementAt(i);
-            if (item == null) {
-                continue;
-            }
-            if (text.isEmpty() || stripTags(item.toString()).toLowerCase().contains(text)) {
+            // 无输入时保留 null 空选项，输入时 null 不匹配任何文字被滤掉
+            if (text.isEmpty() || item != null && stripTags(item.toString()).toLowerCase().contains(text)) {
                 filtered.addElement(item);
             }
         }
@@ -160,6 +150,19 @@ public class SearchableComboBox<E> extends WideComboBox<E> {
             list.setSelectedIndex(0);
         }
         return filtered.size();
+    }
+
+    private void settleAfterPopupClose() {
+        if (isPopupVisible()) {
+            return;
+        }
+        if (textField.getText().trim().isEmpty()) {
+            // 用户删光文字表示想清空选择
+            setSelectedItem(null);
+        } else if (!textField.hasFocus()) {
+            // 输入未完成且已离开，放弃输入还原为选中值
+            restoreEditorText();
+        }
     }
 
     private void restoreEditorText() {
