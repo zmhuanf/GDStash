@@ -78,6 +78,35 @@ public class SearchableComboBox<E> extends WideComboBox<E> {
     }
 
     @Override
+    public void setSelectedIndex(int index) {
+        // JDK 8 点击弹出列表时传入的是过滤后位置，需映射回全量索引
+        if (filteredCount >= 0 && index >= 0 && index < filteredCount) {
+            JList<Object> list = getPopupList();
+            if (list != null && index < list.getModel().getSize()) {
+                Object item = list.getModel().getElementAt(index);
+                int full = fullIndexOf(item);
+                if (full >= 0) {
+                    super.setSelectedIndex(full);
+                    setTextQuietly(displayText(item));
+                    return;
+                }
+            }
+        }
+        super.setSelectedIndex(index);
+    }
+
+    private int fullIndexOf(Object item) {
+        ComboBoxModel<E> model = getModel();
+        for (int i = 0; i < model.getSize(); ++i) {
+            Object candidate = model.getElementAt(i);
+            if (candidate == item || item != null && item.equals(candidate)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    @Override
     public void setSelectedItem(Object anObject) {
         super.setSelectedItem(anObject);
         // 点击 popup 项时 popup 先关闭, UI 不再刷新 editor, 手动同步文本
