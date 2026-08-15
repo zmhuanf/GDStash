@@ -67,7 +67,7 @@ public class SearchableComboBox<E> extends WideComboBox<E> {
 
             @Override
             public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
-                restoreEditorText();
+                // 点击/外部关闭时不强还原，避免打断用户的输入与删除
             }
 
             @Override
@@ -75,6 +75,13 @@ public class SearchableComboBox<E> extends WideComboBox<E> {
                 restoreEditorText();
             }
         });
+    }
+
+    @Override
+    public void setSelectedItem(Object anObject) {
+        super.setSelectedItem(anObject);
+        // 点击 popup 项时 popup 先关闭, UI 不再刷新 editor, 手动同步文本
+        setTextQuietly(displayText(anObject));
     }
 
     @Override
@@ -120,10 +127,18 @@ public class SearchableComboBox<E> extends WideComboBox<E> {
     }
 
     private void restoreEditorText() {
-        programmatic = true;
         filteredCount = -1;
-        textField.setText(displayText(getSelectedItem()));
-        programmatic = false;
+        setTextQuietly(displayText(getSelectedItem()));
+    }
+
+    private void setTextQuietly(String text) {
+        programmatic = true;
+        try {
+            textField.setText(text);
+        }
+        finally {
+            programmatic = false;
+        }
     }
 
     private static String displayText(Object item) {
@@ -224,6 +239,12 @@ public class SearchableComboBox<E> extends WideComboBox<E> {
                     setSelectedItem(list.getSelectedValue());
                     setPopupVisible(false);
                 }
+                return;
+            }
+            if (key == KeyEvent.VK_ESCAPE) {
+                e.consume();
+                setPopupVisible(false);
+                restoreEditorText();
             }
         }
     }
@@ -243,9 +264,7 @@ public class SearchableComboBox<E> extends WideComboBox<E> {
         @Override
         public void setItem(Object anObject) {
             oldValue = anObject;
-            programmatic = true;
-            textField.setText(displayText(anObject));
-            programmatic = false;
+            setTextQuietly(displayText(anObject));
         }
 
         @Override
