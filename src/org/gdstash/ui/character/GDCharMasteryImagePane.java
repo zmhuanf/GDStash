@@ -217,13 +217,9 @@ extends AdjustablePanel {
                 }
             }
             if (dec) {
-                // 超出上限的部分不返还技能点
-                boolean refund = mps.mastery || mps.skillLevel <= mps.skill.getMaxLevel();
                 --mps.skillLevel;
-                if (refund) {
-                    --this.pointsSpent;
-                    this.masterySupport.setSkillPoints(this.masterySupport.getSkillPoints() + 1);
-                }
+                --this.pointsSpent;
+                this.masterySupport.setSkillPoints(this.masterySupport.getSkillPoints() + 1);
                 this.masterySupport.setMasteryPoints(mps.getSkillID(), mps.skillLevel);
                 this.createImage();
                 this.repaint();
@@ -243,20 +239,18 @@ extends AdjustablePanel {
         Skill mps = this.getSkill(xPos, yPos);
         String s = null;
         if (mps != null) {
+            int points;
             boolean inc = true;
-            boolean consumePoints = true;
             if (mps.mastery) {
-                // 专精条保留等级上限
                 if (mps.skillLevel >= mps.skill.getMaxLevel()) {
                     inc = false;
                 }
             } else {
-                // 普通技能允许超过上限 超出部分不再扣技能点
+                int idx;
                 if (mps.skillLevel >= mps.skill.getMaxLevel()) {
-                    consumePoints = false;
+                    inc = false;
                 }
-                int idx = this.mastery.skillLevel;
-                if (idx > LEVEL_TIER.length - 1) {
+                if ((idx = this.mastery.skillLevel) > LEVEL_TIER.length - 1) {
                     idx = LEVEL_TIER.length - 1;
                 }
                 if (mps.skill.getSkillTier() > LEVEL_TIER[idx]) {
@@ -280,19 +274,13 @@ extends AdjustablePanel {
                     inc = false;
                 }
             }
-            int points = 0;
-            if (inc && consumePoints) {
-                points = this.masterySupport.getSkillPoints();
-                if (points <= 0) {
-                    inc = false;
-                }
+            if ((points = this.masterySupport.getSkillPoints()) <= 0) {
+                inc = false;
             }
             if (inc) {
                 ++mps.skillLevel;
                 ++this.pointsSpent;
-                if (consumePoints) {
-                    this.masterySupport.setSkillPoints(points - 1);
-                }
+                this.masterySupport.setSkillPoints(points - 1);
                 this.masterySupport.setMasteryPoints(mps.getSkillID(), mps.skillLevel);
                 this.createImage();
                 this.repaint();
