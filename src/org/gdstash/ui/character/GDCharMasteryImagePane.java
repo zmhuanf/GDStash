@@ -151,6 +151,15 @@ extends AdjustablePanel {
         return s;
     }
 
+    public int getSkillLevelAt(int x, int y) {
+        if (GDStashFrame.iniConfig.sectUI.graphicScale != 100) {
+            x = x * 100 / GDStashFrame.iniConfig.sectUI.graphicScale;
+            y = y * 100 / GDStashFrame.iniConfig.sectUI.graphicScale;
+        }
+        Skill mps = this.getSkill(x, y);
+        return mps == null ? -1 : mps.skillLevel;
+    }
+
     public String decSkill(int x, int y) {
         String s;
         block8: {
@@ -208,9 +217,13 @@ extends AdjustablePanel {
                 }
             }
             if (dec) {
+                // 超出上限的部分不返还技能点
+                boolean refund = mps.mastery || mps.skillLevel <= mps.skill.getMaxLevel();
                 --mps.skillLevel;
-                --this.pointsSpent;
-                this.masterySupport.setSkillPoints(this.masterySupport.getSkillPoints() + 1);
+                if (refund) {
+                    --this.pointsSpent;
+                    this.masterySupport.setSkillPoints(this.masterySupport.getSkillPoints() + 1);
+                }
                 this.masterySupport.setMasteryPoints(mps.getSkillID(), mps.skillLevel);
                 this.createImage();
                 this.repaint();
@@ -230,18 +243,20 @@ extends AdjustablePanel {
         Skill mps = this.getSkill(xPos, yPos);
         String s = null;
         if (mps != null) {
-            int points;
             boolean inc = true;
+            boolean consumePoints = true;
             if (mps.mastery) {
+                // 专精条保留等级上限
                 if (mps.skillLevel >= mps.skill.getMaxLevel()) {
                     inc = false;
                 }
             } else {
-                int idx;
+                // 普通技能允许超过上限 超出部分不再扣技能点
                 if (mps.skillLevel >= mps.skill.getMaxLevel()) {
-                    inc = false;
+                    consumePoints = false;
                 }
-                if ((idx = this.mastery.skillLevel) > LEVEL_TIER.length - 1) {
+                int idx = this.mastery.skillLevel;
+                if (idx > LEVEL_TIER.length - 1) {
                     idx = LEVEL_TIER.length - 1;
                 }
                 if (mps.skill.getSkillTier() > LEVEL_TIER[idx]) {
@@ -265,13 +280,19 @@ extends AdjustablePanel {
                     inc = false;
                 }
             }
-            if ((points = this.masterySupport.getSkillPoints()) <= 0) {
-                inc = false;
+            int points = 0;
+            if (inc && consumePoints) {
+                points = this.masterySupport.getSkillPoints();
+                if (points <= 0) {
+                    inc = false;
+                }
             }
             if (inc) {
                 ++mps.skillLevel;
                 ++this.pointsSpent;
-                this.masterySupport.setSkillPoints(points - 1);
+                if (consumePoints) {
+                    this.masterySupport.setSkillPoints(points - 1);
+                }
                 this.masterySupport.setMasteryPoints(mps.getSkillID(), mps.skillLevel);
                 this.createImage();
                 this.repaint();
@@ -414,7 +435,8 @@ extends AdjustablePanel {
                 g.drawImage((Image)img.getImage(), img.getPosX(), img.getPosY(), null);
             }
             if (this.mastery != null) {
-                g.drawImage(bar.getImage(), bar.getPosX(), bar.getPosY(), LEVEL_BAR[this.mastery.skillLevel], bar.getImage().getHeight(), null);
+                int barLevel = Math.min(this.mastery.skillLevel, LEVEL_BAR.length - 1);
+                g.drawImage(bar.getImage(), bar.getPosX(), bar.getPosY(), LEVEL_BAR[barLevel], bar.getImage().getHeight(), null);
             }
             List<DBClassTableButton> btns = this.classTable.getButtonList();
             for (Skill mps : this.skills) {

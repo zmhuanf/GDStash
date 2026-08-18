@@ -21,6 +21,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.border.Border;
 import javax.swing.border.CompoundBorder;
@@ -333,7 +334,89 @@ extends AdjustablePanel {
 
     private class MouseInfo
     extends MouseAdapter {
+        private int skillX;
+        private int skillY;
+        private Timer repeatTimer;
+        private boolean repeatFired;
+        private boolean suppressClick;
+
         private MouseInfo() {
+        }
+
+        private boolean isInSkillPane(MouseEvent e) {
+            int x = e.getX();
+            int y = e.getY();
+            int cx = GDCharMasteryPane.this.imgPane.getX();
+            int cy = GDCharMasteryPane.this.imgPane.getY();
+            int cw = GDCharMasteryPane.this.imgPane.getWidth();
+            int ch = GDCharMasteryPane.this.imgPane.getHeight();
+            return cx <= x && cx + cw >= x && cy <= y && cy + ch >= y;
+        }
+
+        private void stopRepeat() {
+            if (this.repeatTimer != null) {
+                this.repeatTimer.stop();
+                this.repeatTimer = null;
+            }
+        }
+
+        private void repeatStep(boolean isAdd) {
+            if (this.repeatTimer == null) {
+                return;
+            }
+            this.repeatFired = true;
+            int before = GDCharMasteryPane.this.imgPane.getSkillLevelAt(this.skillX, this.skillY);
+            if (before < 0) {
+                this.stopRepeat();
+                return;
+            }
+            String s = isAdd ? GDCharMasteryPane.this.imgPane.incSkill(this.skillX, this.skillY) : GDCharMasteryPane.this.imgPane.decSkill(this.skillX, this.skillY);
+            if (s == null) {
+                s = "";
+            }
+            GDCharMasteryPane.this.lblSkillDesc.setText(s);
+            // 等级无变化说明达到上限或技能点耗尽 停止连点
+            if (GDCharMasteryPane.this.imgPane.getSkillLevelAt(this.skillX, this.skillY) == before) {
+                this.stopRepeat();
+            }
+        }
+
+        @Override
+        public void mousePressed(MouseEvent e) {
+            if (!this.isInSkillPane(e)) {
+                return;
+            }
+            this.skillX = e.getX() - GDCharMasteryPane.this.imgPane.getX();
+            this.skillY = e.getY() - GDCharMasteryPane.this.imgPane.getY();
+            this.repeatFired = false;
+            this.suppressClick = false;
+            this.stopRepeat();
+            boolean isAdd = SwingUtilities.isLeftMouseButton(e);
+            this.repeatTimer = new Timer(60, ev -> this.repeatStep(isAdd));
+            this.repeatTimer.setInitialDelay(400);
+            this.repeatTimer.start();
+        }
+
+        @Override
+        public void mouseReleased(MouseEvent e) {
+            // 长按已触发过连点 跳过随后的单击加点
+            if (this.repeatFired) {
+                this.suppressClick = true;
+            }
+            this.stopRepeat();
+        }
+
+        @Override
+        public void mouseExited(MouseEvent e) {
+            this.stopRepeat();
+        }
+
+        @Override
+        public void mouseDragged(MouseEvent e) {
+            // 拖出技能面板则停止连点
+            if (!this.isInSkillPane(e)) {
+                this.stopRepeat();
+            }
         }
 
         @Override
@@ -356,6 +439,11 @@ extends AdjustablePanel {
 
         @Override
         public void mouseClicked(MouseEvent e) {
+            // 长按结束后释放产生的单击需要跳过
+            if (this.suppressClick) {
+                this.suppressClick = false;
+                return;
+            }
             int x = e.getX();
             int y = e.getY();
             int cx = GDCharMasteryPane.this.imgPane.getX();
