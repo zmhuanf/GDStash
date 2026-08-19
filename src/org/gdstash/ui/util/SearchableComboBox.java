@@ -134,13 +134,15 @@ public class SearchableComboBox<E> extends WideComboBox<E> {
         if (list == null) {
             return 0;
         }
-        String text = textField.getText().toLowerCase();
+        String text = textField.getText().trim().toLowerCase();
         DefaultListModel<Object> filtered = new DefaultListModel<>();
         ComboBoxModel<E> model = getModel();
+        // 输入完整匹配某选项时展示全部，便于重新浏览选择
+        boolean exactMatch = !text.isEmpty() && hasExactMatch(model, text);
         for (int i = 0; i < model.getSize(); ++i) {
             E item = model.getElementAt(i);
             // 无输入时保留 null 空选项，输入时 null 不匹配任何文字被滤掉
-            if (text.isEmpty() || item != null && stripTags(item.toString()).toLowerCase().contains(text)) {
+            if (exactMatch || text.isEmpty() || item != null && stripTags(item.toString()).toLowerCase().contains(text)) {
                 filtered.addElement(item);
             }
         }
@@ -150,6 +152,17 @@ public class SearchableComboBox<E> extends WideComboBox<E> {
             list.setSelectedIndex(0);
         }
         return filtered.size();
+    }
+
+    // 判断输入是否与某个选项去标签后完全相等
+    private static boolean hasExactMatch(ComboBoxModel<?> model, String text) {
+        for (int i = 0; i < model.getSize(); ++i) {
+            Object item = model.getElementAt(i);
+            if (item != null && stripTags(item.toString()).toLowerCase().equals(text)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void settleAfterPopupClose() {
